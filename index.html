@@ -1,0 +1,852 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Casino Mini: Blackjack & Poker (1 archivo)</title>
+<style>
+  /* ====== ESTILOS SENCILLOS PERO FUNCIONALES ====== */
+  :root{
+    --bg:#0f172a;          /* azul oscuro */
+    --panel:#111827;       /* gris azulado */
+    --accent:#22c55e;      /* verde */
+    --accent-2:#38bdf8;    /* celeste */
+    --text:#e5e7eb;        /* gris claro */
+    --muted:#9ca3af;       /* gris medio */
+    --danger:#ef4444;      /* rojo */
+    --yellow:#f59e0b;      /* amarillo */
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:system-ui,Segoe UI,Roboto,Arial;
+    background: radial-gradient(1200px 800px at 20% 0%, #0b1226 0%, var(--bg) 50%, #0b1226 100%);
+    color:var(--text);
+    min-height:100vh;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  header{
+    width:100%; background:#0b1020aa; backdrop-filter: blur(6px);
+    border-bottom:1px solid #1f2937; position:sticky; top:0; z-index:5;
+  }
+  .container{
+    width: min(1100px, 95vw);
+    margin: 16px auto; padding: 16px;
+  }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+  }
+  .brand{font-weight:700; letter-spacing:.5px}
+  .balance{
+    display:flex; align-items:center; gap:8px; font-weight:600;
+    background:#0b1324; border:1px solid #1f2937; padding:8px 12px; border-radius:12px;
+  }
+  .coin{width:20px; height:20px; display:inline-grid; place-items:center;
+    border-radius:50%; background: radial-gradient(circle at 30% 30%, #fff2 0%, transparent 60%), var(--yellow);
+    color:#111; font-size:12px; font-weight:900; box-shadow:0 0 10px #000 inset;
+  }
+  .muted{color:var(--muted)}
+  .row{display:flex; flex-wrap:wrap; gap:12px}
+  .card{
+    background:linear-gradient(180deg, #101827, #0b1220);
+    border:1px solid #1f2937; border-radius:16px; padding:16px; box-shadow: 0 10px 30px #0004;
+  }
+  .menu{display:grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap:16px}
+  .panel-title{font-size:18px; font-weight:700; margin:0 0 8px}
+  .btn{
+    appearance:none; border:none; cursor:pointer; user-select:none;
+    padding:10px 14px; border-radius:12px; font-weight:700; color:#081018;
+    background:var(--accent); transition:.15s transform, .15s filter, .15s opacity;
+  }
+  .btn.secondary{ background: var(--accent-2); color:#07121c}
+  .btn.ghost{ background:#0b1324; color:var(--text); border:1px solid #1f2937}
+  .btn.warn{ background:var(--danger); color:#fff}
+  .btn:disabled{opacity:.5; cursor:not-allowed}
+  .btn:active{ transform: translateY(1px) }
+  input, select{
+    background:#0b1324; border:1px solid #1f2937; color:var(--text);
+    padding:10px 12px; border-radius:12px; outline:none; width:100%;
+  }
+  .hidden{ display:none !important }
+
+  /* Cartas como fichas textuales */
+  .cards{ display:flex; flex-wrap:wrap; gap:8px; min-height:64px }
+  .playing-card{
+    min-width:44px; text-align:center; padding:8px 10px; border-radius:10px;
+    border:1px solid #303a50; background:#f8fafc; color:#111; font-weight:800;
+    box-shadow:0 6px 14px #0003;
+  }
+  .playing-card.red{ color:#b91c1c }
+  .playing-card.back{ background:#0e1729; color:#0e1729; border-style:dashed }
+
+  .section-title{
+    font-size:20px; font-weight:800; margin:8px 0 12px; display:flex; align-items:center; gap:10px;
+  }
+  .grid-2{ display:grid; grid-template-columns: 1fr 1fr; gap:16px}
+  .grid-3{ display:grid; grid-template-columns: repeat(3, 1fr); gap:16px}
+  .notice{
+    background:#0b1324; border:1px dashed #263248; border-radius:12px; padding:12px;
+    color:var(--muted); font-size:14px;
+  }
+  .holdable{ cursor:pointer; outline:3px solid transparent }
+  .holdable.held{ outline:3px solid var(--accent-2); outline-offset:2px }
+  .result{
+    font-weight:800; font-size:18px; padding:8px 12px; border-radius:10px;
+    background:#0b1324; border:1px solid #1f2937; display:inline-block;
+  }
+  footer{ opacity:.7; font-size:13px; padding:24px }
+</style>
+</head>
+<body>
+  <header>
+    <div class="container topbar">
+      <div class="brand">🎲 Casino Mini — Blackjack & Poker</div>
+      <div class="row">
+        <div class="balance" id="balanceBox" title="Monedas disponibles para apostar">
+          <span class="coin">₿</span>
+          <span>Monedas: <span id="balance">0</span></span>
+        </div>
+        <button class="btn ghost" id="btnBackToMenu" title="Volver al menú principal" disabled>Menú</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ======= MENÚ PRINCIPAL ======= -->
+    <section id="screenMenu" class="card">
+      <h2 class="section-title">Menú principal</h2>
+      <div class="menu">
+        <div class="card">
+          <p class="panel-title">Elige un modo</p>
+          <div class="row">
+            <button class="btn" id="btnPlayBlackjack">🃏 Jugar Blackjack</button>
+            <button class="btn secondary" id="btnPlayPoker">♦️ Jugar Poker (5-Card Draw)</button>
+          </div>
+          <div class="notice" style="margin-top:12px">
+            • Cada partida requiere una apuesta. <br/>
+            • Si te quedas sin monedas, usa la <b>Tienda</b> para conseguir más gratis.
+          </div>
+        </div>
+        <div class="card">
+          <p class="panel-title">Tienda</p>
+          <p class="muted">Las monedas son gratuitas. Úsalas para seguir jugando.</p>
+          <div class="row">
+            <input id="shopAmount" type="number" min="100" step="100" value="1000" />
+            <button class="btn" id="btnGetCoins">🪙 Obtener monedas</button>
+          </div>
+          <p class="muted" style="margin-top:8px">Consejo: administra tus apuestas para no quedarte sin saldo.</p>
+        </div>
+        <div class="card">
+          <p class="panel-title">Apuesta por defecto</p>
+          <div class="row">
+            <input id="defaultBet" type="number" min="10" step="10" value="50" />
+            <button class="btn ghost" id="btnSaveDefaultBet">Guardar</button>
+          </div>
+          <p class="muted" style="margin-top:8px">Podrás cambiar la apuesta dentro de cada juego.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======= BLACKJACK ======= -->
+    <section id="screenBlackjack" class="card hidden">
+      <div class="row" style="justify-content:space-between; align-items:center">
+        <h2 class="section-title">Blackjack</h2>
+        <div class="row" style="align-items:center; gap:8px">
+          <input id="bjBet" type="number" min="10" step="10" value="50" style="width:140px" />
+          <button class="btn" id="bjDeal">Repartir</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <p class="panel-title">Crupier</p>
+          <div class="cards" id="bjDealerCards"></div>
+          <div class="muted">Puntaje crupier: <b id="bjDealerScore">0</b></div>
+        </div>
+        <div class="card">
+          <p class="panel-title">Jugador</p>
+          <div class="cards" id="bjPlayerCards"></div>
+          <div class="muted">Tu puntaje: <b id="bjPlayerScore">0</b></div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="bjHit" disabled>Pedir carta</button>
+        <button class="btn secondary" id="bjStand" disabled>Plantarse</button>
+        <button class="btn ghost" id="bjNewRound" disabled>Nueva ronda</button>
+      </div>
+      <p id="bjMsg" class="result" style="margin-top:12px"></p>
+
+      <div class="notice" style="margin-top:16px">
+        Reglas simples: El crupier pide hasta 17. Blackjack natural paga 3:2, otras victorias pagan 1:1. Empate: se devuelve la apuesta.
+      </div>
+    </section>
+
+    <!-- ======= POKER (5-CARD DRAW VS CPU) ======= -->
+    <section id="screenPoker" class="card hidden">
+      <div class="row" style="justify-content:space-between; align-items:center">
+        <h2 class="section-title">Poker — Five-Card Draw (vs CPU)</h2>
+        <div class="row" style="align-items:center; gap:8px">
+          <input id="pkBet" type="number" min="10" step="10" value="50" style="width:140px" />
+          <button class="btn" id="pkDeal">Repartir</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <p class="panel-title">CPU</p>
+          <div class="cards" id="pkCpuCards"></div>
+          <div class="muted">Mano CPU: <b id="pkCpuName">—</b></div>
+        </div>
+        <div class="card">
+          <p class="panel-title">Jugador (haz clic para <b>mantener</b> / <b>cambiar</b>)</p>
+          <div class="cards" id="pkPlayerCards"></div>
+          <div class="muted">Tu mano: <b id="pkPlayerName">—</b></div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="pkDraw" disabled>Cambiar seleccionadas</button>
+        <button class="btn secondary" id="pkShowdown" disabled>Mostrar</button>
+        <button class="btn ghost" id="pkNewRound" disabled>Nueva ronda</button>
+      </div>
+      <p id="pkMsg" class="result" style="margin-top:12px"></p>
+
+      <div class="notice" style="margin-top:16px">
+        Flujo: Repartir → (elige qué cartas cambiar, máx. 3) → Cambiar → Mostrar. Gana la mejor mano. El pozo es 2×apuesta. Empate: se devuelve la apuesta.
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Hecho en un solo archivo. Código comentado para aprender y modificar. ¡Suerte! 🍀
+  </footer>
+
+<script>
+/* ============================================================
+   UTILIDADES GENERALES: saldo, navegación, mazo y renderizado
+   ============================================================ */
+
+// --- Estado global mínimo ---
+const state = {
+  balance: 0,
+  screen: "menu",     // 'menu' | 'blackjack' | 'poker'
+  deck: [],
+};
+
+// Persistimos saldo y apuesta por defecto en localStorage
+const LS_KEYS = { balance:"miniCasino.balance", defaultBet:"miniCasino.defaultBet" };
+
+// Referencias UI
+const el = (id)=>document.getElementById(id);
+const screenMenu = el('screenMenu');
+const screenBlackjack = el('screenBlackjack');
+const screenPoker = el('screenPoker');
+const btnBackToMenu = el('btnBackToMenu');
+const balanceEl = el('balance');
+
+// Inicializar app
+init();
+function init(){
+  // Cargar balance o setear saldo inicial
+  const savedBal = Number(localStorage.getItem(LS_KEYS.balance));
+  state.balance = Number.isFinite(savedBal) && savedBal>0 ? savedBal : 1000;
+  updateBalance(0);
+
+  // Default bet
+  const storedBet = Number(localStorage.getItem(LS_KEYS.defaultBet));
+  const defaultBet = Number.isFinite(storedBet) && storedBet>=10 ? storedBet : 50;
+  el('defaultBet').value = defaultBet;
+  el('bjBet').value = defaultBet;
+  el('pkBet').value = defaultBet;
+
+  // Botones menú
+  el('btnPlayBlackjack').onclick = ()=>goScreen('blackjack');
+  el('btnPlayPoker').onclick = ()=>goScreen('poker');
+  el('btnGetCoins').onclick = ()=> {
+    const amt = Math.max(100, Number(el('shopAmount').value||0));
+    updateBalance(amt);
+    pulse(balanceEl);
+  };
+  el('btnSaveDefaultBet').onclick = ()=>{
+    const v = Math.max(10, Number(el('defaultBet').value||50));
+    localStorage.setItem(LS_KEYS.defaultBet, String(v));
+    el('bjBet').value = v; el('pkBet').value = v;
+    toast('Apuesta por defecto guardada');
+  };
+
+  btnBackToMenu.onclick = ()=>goScreen('menu');
+
+  // Preparar baraja inicial (aunque cada juego baraja antes de repartir)
+  state.deck = buildShuffledDeck();
+
+  // Iniciar módulos de juegos
+  blackjackInit();
+  pokerInit();
+
+  updatePlayAvailability();
+}
+
+// Cambiar de pantalla
+function goScreen(name){
+  state.screen = name;
+  screenMenu.classList.add('hidden');
+  screenBlackjack.classList.add('hidden');
+  screenPoker.classList.add('hidden');
+  btnBackToMenu.disabled = (name==='menu');
+  if(name==='menu') screenMenu.classList.remove('hidden');
+  if(name==='blackjack') screenBlackjack.classList.remove('hidden');
+  if(name==='poker') screenPoker.classList.remove('hidden');
+  updatePlayAvailability();
+}
+
+// Actualizar balance y persistir
+function updateBalance(delta){
+  state.balance = Math.max(0, state.balance + delta);
+  balanceEl.textContent = state.balance;
+  localStorage.setItem(LS_KEYS.balance, String(state.balance));
+  updatePlayAvailability();
+}
+
+// Habilitar / deshabilitar jugar según saldo
+function updatePlayAvailability(){
+  const canPlay = state.balance > 0;
+  el('btnPlayBlackjack').disabled = !canPlay;
+  el('btnPlayPoker').disabled = !canPlay;
+  el('bjDeal').disabled = !canPlay;
+  el('pkDeal').disabled = !canPlay;
+  if(!canPlay) toast('Sin monedas. Ve a la Tienda para conseguir más (gratis).');
+}
+
+// Pequeña animación/pulse
+function pulse(node){
+  node.animate([{transform:'scale(1)'},{transform:'scale(1.08)'},{transform:'scale(1)'}], {duration:400});
+}
+function toast(msg){
+  // aviso simple con alert estilizado minimo
+  console.log('INFO:', msg);
+}
+
+// ====== Construcción de mazo y utilidades de cartas ======
+const SUITS = ['♠','♥','♦','♣'];              // Picas, Corazones, Diamantes, Tréboles
+const VALUES = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const VALUE_MAP = {A:14, K:13, Q:12, J:11, '10':10, '9':9, '8':8, '7':7, '6':6, '5':5, '4':4, '3':3, '2':2};
+
+function buildDeck(){
+  const deck=[];
+  for(const s of SUITS){
+    for(const v of VALUES){
+      deck.push({suit:s, value:v, rank:VALUE_MAP[v]});
+    }
+  }
+  return deck;
+}
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]] = [arr[j],arr[i]];
+  }
+  return arr;
+}
+function buildShuffledDeck(){ return shuffle(buildDeck()); }
+
+// Renderizar una carta como span
+function renderCard(c, {hidden=false, holdable=false, onToggleHold}={}){
+  const span = document.createElement('span');
+  span.className = 'playing-card';
+  if(hidden){ span.classList.add('back'); span.textContent='■'; return span; }
+  const isRed = (c.suit==='♥' || c.suit==='♦');
+  if(isRed) span.classList.add('red');
+  span.textContent = `${c.value}${c.suit}`;
+  if(holdable){
+    span.classList.add('holdable');
+    span.onclick = ()=>{
+      span.classList.toggle('held');
+      if(onToggleHold) onToggleHold(span.classList.contains('held'), c);
+    };
+  }
+  return span;
+}
+
+/* ============================================================
+   BLACKJACK: lógica básica contra la banca
+   ============================================================ */
+function blackjackInit(){
+  const dealerBox = el('bjDealerCards');
+  const playerBox = el('bjPlayerCards');
+  const dealerScoreEl = el('bjDealerScore');
+  const playerScoreEl = el('bjPlayerScore');
+  const msg = el('bjMsg');
+
+  let deck = [];
+  let player = [];
+  let dealer = [];
+  let bet = 0;
+  let inRound = false;
+  let playerStood = false;
+  let dealt = false;
+
+  function resetUI(){
+    dealerBox.innerHTML = '';
+    playerBox.innerHTML = '';
+    dealerScoreEl.textContent = '0';
+    playerScoreEl.textContent = '0';
+    msg.textContent = '';
+    el('bjHit').disabled = true;
+    el('bjStand').disabled = true;
+    el('bjNewRound').disabled = true;
+    dealt = false;
+    inRound = false;
+    playerStood = false;
+  }
+
+  function deal(){
+    // Validar apuesta
+    bet = Math.max(10, Number(el('bjBet').value||0));
+    if(bet>state.balance){ toast('Apuesta mayor al saldo.'); return; }
+    if(bet<=0){ toast('Apuesta inválida.'); return; }
+
+    updateBalance(-bet); // retirar apuesta al inicio
+    resetUI();
+    deck = buildShuffledDeck();
+    player = [deck.pop(), deck.pop()];
+    dealer = [deck.pop(), deck.pop()];
+    dealt = true; inRound = true;
+
+    renderTable(true);
+    el('bjHit').disabled = false;
+    el('bjStand').disabled = false;
+
+    // Comprobación de Blackjacks naturales
+    const pScore = bestBlackjackScore(player);
+    const dScore = bestBlackjackScore(dealer);
+    const pBJ = (pScore===21 && player.length===2);
+    const dBJ = (dScore===21 && dealer.length===2);
+
+    if(pBJ || dBJ){
+      // Mostrar la carta oculta del dealer
+      renderTable(false);
+      endRound( compareAfterDealerFinish(/*force*/true) );
+    }
+  }
+
+  function renderTable(hideDealerHole){
+    dealerBox.innerHTML='';
+    playerBox.innerHTML='';
+    dealer.forEach((c, i)=>{
+      dealerBox.appendChild(renderCard(c, {hidden: hideDealerHole && i===0}));
+    });
+    player.forEach(c=>playerBox.appendChild(renderCard(c)));
+
+    dealerScoreEl.textContent = hideDealerHole ? '?'
+      : String(bestBlackjackScore(dealer));
+    playerScoreEl.textContent = String(bestBlackjackScore(player));
+  }
+
+  function bestBlackjackScore(hand){
+    // As vale 11 si no se pasa, luego baja a 1 si es necesario
+    let sum = 0; let aces = 0;
+    for(const c of hand){
+      if(c.value==='A'){ aces++; sum+=11; }
+      else if(['K','Q','J'].includes(c.value)){ sum+=10; }
+      else sum+=Number(c.value);
+    }
+    while(sum>21 && aces>0){ sum-=10; aces--; }
+    return sum;
+  }
+
+  function playerHit(){
+    if(!inRound) return;
+    player.push(deck.pop());
+    renderTable(true);
+
+    const p = bestBlackjackScore(player);
+    if(p>21){
+      // Se pasó, pierde
+      renderTable(false);
+      endRound('lose');
+    }
+  }
+
+  function playerStand(){
+    if(!inRound) return;
+    playerStood = true;
+    // Turno del dealer: roba hasta 17
+    renderTable(false);
+    while(bestBlackjackScore(dealer)<17){
+      dealer.push(deck.pop());
+      renderTable(false);
+    }
+    endRound(compareAfterDealerFinish());
+  }
+
+  function compareAfterDealerFinish(force=false){
+    const p = bestBlackjackScore(player);
+    const d = bestBlackjackScore(dealer);
+    const pBJ = (p===21 && player.length===2);
+    const dBJ = (d===21 && dealer.length===2);
+
+    if(force){
+      if(pBJ && !dBJ) return 'blackjack';
+      if(dBJ && !pBJ) return 'lose';
+      if(pBJ && dBJ) return 'push';
+    }
+    if(p>21) return 'lose';
+    if(d>21) return 'win';
+    if(p>d) return 'win';
+    if(p<d) return 'lose';
+    return 'push';
+  }
+
+  function endRound(result){
+    inRound = false;
+    el('bjHit').disabled = true;
+    el('bjStand').disabled = true;
+    el('bjNewRound').disabled = false;
+
+    if(result==='blackjack'){
+      const win = Math.floor(bet * 2.5); // apuesta + 1.5×apuesta
+      updateBalance(win);
+      msg.textContent = `¡Blackjack! Ganaste ${win - bet} monedas (pago 3:2).`;
+    }else if(result==='win'){
+      const win = bet*2;
+      updateBalance(win);
+      msg.textContent = `¡Ganaste! +${win - bet} monedas.`;
+    }else if(result==='push'){
+      updateBalance(bet); // se devuelve la apuesta
+      msg.textContent = `Empate. Se devuelve la apuesta.`;
+    }else{
+      msg.textContent = `Perdiste. -${bet} monedas.`;
+    }
+    pulse(balanceEl);
+  }
+
+  // Eventos
+  el('bjDeal').onclick = deal;
+  el('bjHit').onclick = playerHit;
+  el('bjStand').onclick = playerStand;
+  el('bjNewRound').onclick = ()=>{ resetUI(); };
+
+  // Exponer nada al global; todo queda cerrado en blackjackInit()
+}
+
+/* ============================================================
+   POKER (FIVE-CARD DRAW) VS CPU
+   - Evaluador completo de manos.
+   - CPU con estrategia simple de descarte.
+   ============================================================ */
+function pokerInit(){
+  const cpuBox = el('pkCpuCards');
+  const playerBox = el('pkPlayerCards');
+  const cpuNameEl = el('pkCpuName');
+  const playerNameEl = el('pkPlayerName');
+  const msg = el('pkMsg');
+
+  let deck = [];
+  let player = [];
+  let cpu = [];
+  let bet = 0;
+  let canSelect = false;
+  let selectedIdx = new Set(); // índices de cartas a cambiar (player)
+
+  let phase = 'idle'; // 'idle' | 'deal' | 'draw' | 'show'
+
+  function resetUI(){
+    cpuBox.innerHTML = '';
+    playerBox.innerHTML = '';
+    cpuNameEl.textContent = '—';
+    playerNameEl.textContent = '—';
+    msg.textContent = '';
+    el('pkDraw').disabled = true;
+    el('pkShowdown').disabled = true;
+    el('pkNewRound').disabled = true;
+    selectedIdx.clear();
+    phase = 'idle';
+  }
+
+  function deal(){
+    bet = Math.max(10, Number(el('pkBet').value||0));
+    if(bet>state.balance){ toast('Apuesta mayor al saldo.'); return; }
+    if(bet<=0){ toast('Apuesta inválida.'); return; }
+
+    updateBalance(-bet); // retirar apuesta al inicio
+    resetUI();
+
+    deck = buildShuffledDeck();
+    // Reparto inicial 5 y 5
+    player = [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()];
+    cpu    = [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()];
+
+    // Mostrar cartas del CPU boca abajo
+    for(let i=0;i<5;i++){ cpuBox.appendChild(renderCard({value:'',suit:''},{hidden:true})) }
+
+    // Mostrar cartas del jugador (holdable)
+    playerBox.innerHTML='';
+    player.forEach((c, idx)=>{
+      const span = renderCard(c, {
+        holdable:true,
+        onToggleHold:(held)=>{
+          if(!canSelect) return;
+          if(held){
+            selectedIdx.add(idx);
+          }else{
+            selectedIdx.delete(idx);
+          }
+          // límite de 3 cambios
+          if(selectedIdx.size>3){
+            // deseleccionar el último (simplemente quitar cualquiera extra)
+            const first = [...selectedIdx][0];
+            selectedIdx.delete(first);
+            // visualizar coherencia
+            [...playerBox.children][first]?.classList.remove('held');
+          }
+        }
+      });
+      playerBox.appendChild(span);
+    });
+
+    playerNameEl.textContent = handName(player);
+    phase = 'deal';
+    canSelect = true;
+    el('pkDraw').disabled = false;
+    el('pkShowdown').disabled = false;
+  }
+
+  function playerDraw(){
+    if(phase!=='deal') return;
+    // Cambiar hasta 3 seleccionadas
+    // Creamos nueva mano reemplazando los índices elegidos
+    const indices = [...selectedIdx].sort((a,b)=>a-b);
+    indices.forEach(i=>{
+      player[i] = deck.pop();
+    });
+    // Render jugador actualizado
+    playerBox.innerHTML='';
+    player.forEach((c)=> playerBox.appendChild(renderCard(c)));
+    playerNameEl.textContent = handName(player);
+
+    // CPU decide qué cambiar (estrategia simple)
+    const cpuKeep = decideCpuKeeps(cpu);
+    const cpuChangeIdx = [];
+    for(let i=0;i<5;i++){
+      if(!cpuKeep[i]) cpuChangeIdx.push(i);
+    }
+    // CPU cambia hasta 3:
+    while(cpuChangeIdx.length>0 && cpuChangeIdx.length>3) cpuChangeIdx.pop();
+    cpuChangeIdx.forEach(i=>{ cpu[i]=deck.pop(); });
+
+    // Después del draw, no más selección
+    canSelect = false;
+    selectedIdx.clear();
+    el('pkDraw').disabled = true;
+    phase = 'draw';
+  }
+
+  function showdown(){
+    if(phase==='idle') return;
+    // Mostrar cartas CPU boca arriba
+    cpuBox.innerHTML='';
+    cpu.forEach(c=> cpuBox.appendChild(renderCard(c)));
+    const nameCpu = handName(cpu);
+    const namePlr = handName(player);
+    cpuNameEl.textContent = nameCpu;
+    playerNameEl.textContent = namePlr;
+
+    // Comparar manos con evaluador detallado y pagar
+    const cmp = compareHands(player, cpu);
+    if(cmp>0){
+      updateBalance(bet*2);
+      msg.textContent = `¡Ganaste! ${namePlr} vence a ${nameCpu}. Premio: +${bet} (pozo 2×apuesta).`;
+    }else if(cmp<0){
+      msg.textContent = `Perdiste. ${nameCpu} vence a ${namePlr}. -${bet}.`;
+    }else{
+      updateBalance(bet); // se devuelve la apuesta
+      msg.textContent = `Empate. Se devuelve la apuesta.`;
+    }
+    pulse(balanceEl);
+    el('pkShowdown').disabled = true;
+    el('pkNewRound').disabled = false;
+    phase = 'show';
+  }
+
+  // ===== Evaluador de manos =====
+  // Devuelve {rank:int, ranksTieBreaker:number[], name:string}
+  // rank mayor es mejor:
+  // 9: Escalera real/Color? (usaremos Straight Flush como 9)
+  // 8: Poker (Four of a Kind)
+  // 7: Full House
+  // 6: Color (Flush)
+  // 5: Escalera (Straight)
+  // 4: Trío (Three of a Kind)
+  // 3: Doble Par (Two Pair)
+  // 2: Par (One Pair)
+  // 1: Carta Alta (High Card)
+  function evaluate(hand){
+    const ranks = hand.map(c=>c.rank).sort((a,b)=>b-a); // desc
+    const suits = hand.map(c=>c.suit);
+
+    // Contar repeticiones
+    const count = {};
+    for(const r of ranks){ count[r]=(count[r]||0)+1; }
+    const groups = Object.entries(count).map(([r,ct])=>({r:Number(r), ct}));
+    groups.sort((a,b)=> b.ct===a.ct ? b.r-a.r : b.ct-a.ct);
+
+    const isFlush = suits.every(s=>s===suits[0]);
+
+    // Straight: manejar A(14) como 1 para 5-4-3-2-A
+    let isStraight = false;
+    let straightHigh = ranks[0];
+    const unique = [...new Set(ranks)];
+    if(unique.length===5){
+      const max=unique[0], min=unique[4];
+      if(max-min===4) { isStraight=true; straightHigh=max; }
+      // A-5
+      if(JSON.stringify(unique)===JSON.stringify([14,5,4,3,2])){
+        isStraight=true; straightHigh=5;
+      }
+    }
+
+    // Determinar nombre y desempates
+    let rankScore=1, name='Carta Alta', tiebreak = [...ranks];
+
+    if(isStraight && isFlush){
+      rankScore=9; name = (straightHigh===14 ? 'Escalera Real' : 'Escalera de Color');
+      tiebreak=[straightHigh];
+    } else if(groups[0].ct===4){
+      rankScore=8; name='Poker';
+      const four=groups[0].r; const kicker=groups[1].r;
+      tiebreak=[four, kicker];
+    } else if(groups[0].ct===3 && groups[1].ct===2){
+      rankScore=7; name='Full House';
+      tiebreak=[groups[0].r, groups[1].r];
+    } else if(isFlush){
+      rankScore=6; name='Color';
+      tiebreak=[...ranks];
+    } else if(isStraight){
+      rankScore=5; name='Escalera';
+      tiebreak=[straightHigh];
+    } else if(groups[0].ct===3){
+      rankScore=4; name='Trío';
+      // desempate: valor del trío, luego kickers
+      const trip=groups[0].r;
+      const kickers = ranks.filter(r=>r!==trip);
+      tiebreak=[trip, ...kickers];
+    } else if(groups[0].ct===2 && groups[1].ct===2){
+      rankScore=3; name='Doble Par';
+      const pair1=Math.max(groups[0].r, groups[1].r);
+      const pair2=Math.min(groups[0].r, groups[1].r);
+      const kicker = ranks.find(r=>r!==pair1 && r!==pair2);
+      tiebreak=[pair1, pair2, kicker];
+    } else if(groups[0].ct===2){
+      rankScore=2; name='Par';
+      const pair=groups[0].r;
+      const kickers = ranks.filter(r=>r!==pair);
+      tiebreak=[pair, ...kickers];
+    } else {
+      // Carta alta
+      rankScore=1; name='Carta Alta';
+      tiebreak=[...ranks];
+    }
+    return {rank:rankScore, name, tb:tiebreak};
+  }
+
+  function compareHands(a,b){
+    const ea=evaluate(a), eb=evaluate(b);
+    if(ea.rank!==eb.rank) return ea.rank>eb.rank?1:-1;
+    // comparar tiebreakers
+    const n = Math.max(ea.tb.length, eb.tb.length);
+    for(let i=0;i<n;i++){
+      const va = ea.tb[i]||0, vb = eb.tb[i]||0;
+      if(va!==vb) return va>vb?1:-1;
+    }
+    return 0;
+  }
+  function handName(h){ return evaluate(h).name; }
+
+  // ===== CPU: estrategia simple de descarte =====
+  // Devuelve array booleana de 5 índices: true=mantener, false=cambiar
+  function decideCpuKeeps(hand){
+    const e = evaluate(hand);
+    const ranks = hand.map(c=>c.rank);
+    const counts = {};
+    ranks.forEach(r=>counts[r]=(counts[r]||0)+1);
+
+    const keep = [true,true,true,true,true];
+
+    if(e.rank>=5){
+      // Escalera o mejor: mantener todo
+      return keep;
+    }
+    if(e.rank===4){
+      // Trío: mantener las del trío, cambiar 2 kickers
+      const trip = Number(Object.keys(counts).find(r=>counts[r]===3));
+      for(let i=0;i<5;i++) keep[i] = (hand[i].rank===trip);
+      return keep;
+    }
+    if(e.rank===3){
+      // Doble Par: mantener pares, cambiar kicker
+      const pairs = Object.keys(counts).filter(r=>counts[r]===2).map(Number);
+      for(let i=0;i<5;i++) keep[i] = pairs.includes(hand[i].rank);
+      return keep;
+    }
+    if(e.rank===2){
+      // Par: mantener par y cambiar otras 3
+      const pair = Number(Object.keys(counts).find(r=>counts[r]===2));
+      for(let i=0;i<5;i++) keep[i] = (hand[i].rank===pair);
+      return keep;
+    }
+    // Carta Alta: intento de color si hay 4 del mismo palo
+    const suits = hand.map(c=>c.suit);
+    for(const s of SUITS){
+      const idx = suits.map((x,i)=>x===s?i:-1).filter(i=>i>=0);
+      if(idx.length===4){
+        for(let i=0;i<5;i++) keep[i] = suits[i]===s;
+        return keep;
+      }
+    }
+    // Si hay 4 en secuencia (tipo proyecto de escalera), mantenerlas
+    const sorted = hand.slice().sort((a,b)=>a.rank-b.rank);
+    let longest=[sorted[0]];
+    let best=[sorted[0]];
+    for(let i=1;i<sorted.length;i++){
+      if(sorted[i].rank===sorted[i-1].rank+1){
+        longest.push(sorted[i]);
+        if(longest.length>best.length) best=longest.slice();
+      }else if(sorted[i].rank!==sorted[i-1].rank){
+        longest=[sorted[i]];
+      }
+    }
+    if(best.length>=4){
+      for(let i=0;i<5;i++) keep[i] = best.includes(hand[i]);
+      return keep;
+    }
+    // Por defecto: mantener cartas altas J o más (hasta 2) y cambiar resto
+    let keptHigh=0;
+    for(let i=0;i<5;i++){
+      if(hand[i].rank>=11 && keptHigh<2){ keep[i]=true; keptHigh++; }
+      else keep[i]=false;
+    }
+    // Asegurar que no cambiemos más de 3
+    const toChange = keep.reduce((a,k,i)=>{ if(!k)a.push(i); return a; },[]);
+    while(toChange.length>3){ keep[toChange.pop()] = true; }
+    return keep;
+  }
+
+  // Eventos
+  el('pkDeal').onclick = deal;
+  el('pkDraw').onclick = playerDraw;
+  el('pkShowdown').onclick = showdown;
+  el('pkNewRound').onclick = ()=>{ resetUI(); };
+}
+
+/* ============================================================
+   Calidad de vida
+   ============================================================ */
+document.addEventListener('keydown', (e)=>{
+  // Tecla Escape vuelve al menú si es posible
+  if(e.key==='Escape' && !btnBackToMenu.disabled) goScreen('menu');
+});
+</script>
+</body>
+</html>
+```
